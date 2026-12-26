@@ -1,0 +1,91 @@
+name: Publish verified v3.0.0
+
+on:
+  push:
+    branches:
+      - 'release-automation/v3.0.0'
+    paths:
+      - '.github/workflows/publish-v3.0.0.yaml'
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: release-v3.0.0
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    if: github.repository == 'iLay1678/halo-plugin-auth-passkey' && github.ref == 'refs/heads/release-automation/v3.0.0'
+    steps:
+      - name: Confirm exact merged source and successful PR CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "d75964e6b843be76a2e576e41597825db64a6c37"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/d75964e6b843be76a2e576e41597825db64a6c37" --jq .tree.sha)" = "410f4d70f7175affe047335c3bb6f8a4af0bb05f"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51895315694" --jq .conclusion)" = "success"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51895315694" --jq .head_sha)" = "a970dc0eee04fb2973d769e4ebf6c0504e96ed2a"
+      - name: Download the tested CI artifact
+        uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          repository: iLay1678/halo-plugin-auth-passkey
+          run-id: '51895315694'
+          artifact-ids: '17890954262'
+          path: release-jar
+      - name: Verify exact JAR
+        run: |
+          set -euo pipefail
+          test "$(find release-jar -type f | wc -l)" = "1"
+          test "$(stat -c '%s' 'release-jar/plugin-auth-passkey-3.0.0.jar')" = "3110384"
+          echo "55eb70ff9a65c10e772e5b4ae0e370a642338a311e06381dcf0a5ac7595515d5  release-jar/plugin-auth-passkey-3.0.0.jar" | sha256sum --check
+          unzip -t 'release-jar/plugin-auth-passkey-3.0.0.jar' >/dev/null
+          unzip -p 'release-jar/plugin-auth-passkey-3.0.0.jar' plugin.yaml | grep -E 'requires:.*2[.]28[.]0'
+          unzip -p 'release-jar/plugin-auth-passkey-3.0.0.jar' plugin.yaml | grep -E 'version:.*3[.]0[.]0'
+          mkdir -p release-checksums
+          (cd release-jar && sha256sum 'plugin-auth-passkey-3.0.0.jar') > release-checksums/SHA256SUMS.txt
+      - name: Create and verify GitHub Release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: 'v3.0.0'
+          TARGET: 'd75964e6b843be76a2e576e41597825db64a6c37'
+          JAR: 'plugin-auth-passkey-3.0.0.jar'
+          EXPECTED_SHA: '55eb70ff9a65c10e772e5b4ae0e370a642338a311e06381dcf0a5ac7595515d5'
+          EXPECTED_SIZE: '3110384'
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          ## Halo 2.28 适配
+          
+          - 最低 Halo 版本升级至 2.28.0，适配新版控制台和个人中心。
+          - 支持新版深浅色及主题样式；改进窄屏与弹窗交互。
+          - 修复登录页直接使用 Passkey 按钮的事件处理，保持原有认证及跳转机制。
+          
+          升级前请先将 Halo 升级至 2.28.0 及以上。
+
+          **SHA-256**: `55eb70ff9a65c10e772e5b4ae0e370a642338a311e06381dcf0a5ac7595515d5`
+          NOTES
+          gh release create "$TAG" "release-jar/$JAR" release-checksums/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --draft --target "$TARGET" --title "$TAG" --notes-file release-notes.md
+          DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\" and .draft)")"
+          test "$(jq -r .target_commitish <<<"$DRAFT")" = "$TARGET"
+          jq -e --arg jar "$JAR" --arg digest "sha256:$EXPECTED_SHA" --argjson size "$EXPECTED_SIZE" '.assets | any(.name == $jar and .digest == $digest and .size == $size)' <<<"$DRAFT" >/dev/null
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$TARGET"
+          RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")"
+          test "$(jq -r .draft <<<"$RELEASE")" = "false"
+          jq -e --arg jar "$JAR" --arg digest "sha256:$EXPECTED_SHA" --argjson size "$EXPECTED_SIZE" '.assets | any(.name == $jar and .digest == $digest and .size == $size)' <<<"$RELEASE" >/dev/null
+          echo "release_id=$(jq -r .id <<<"$RELEASE")" >> "$GITHUB_OUTPUT"
+      - name: Publish same tested JAR to Halo App Store
+        uses: halo-sigs/reusable-workflows/app-store-release-action@v5
+        with:
+          github-token: ${{ github.token }}
+          app-id: app-g7tggrco
+          release-id: ${{ steps.release.outputs.release_id }}
+          assets-dir: release-jar
+          halo-pat: ${{ secrets.HALO_PAT }}
+          sync-github-readme: true
