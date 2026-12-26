@@ -6,18 +6,26 @@ plugins {
 
 group 'top.ilay.authpasskey'
 
+configurations {
+    mockitoAgent
+}
+
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    implementation platform('run.halo.tools.platform:plugin:2.26.0')
+    implementation platform('run.halo.tools.platform:plugin:2.28.0')
     compileOnly 'run.halo.app:api'
 
     // WebAuthn4J for Passkey/WebAuthn support
     implementation 'com.webauthn4j:webauthn4j-core:0.28.4.RELEASE'
     // 显式添加 WebAuthn4J 的传递依赖
     implementation 'com.webauthn4j:webauthn4j-util:0.28.4.RELEASE'
+
+    // Mockito cannot rely on runtime self-attachment on JDK 21+ in restricted environments.
+    mockitoAgent platform('run.halo.tools.platform:plugin:2.28.0')
+    mockitoAgent('org.mockito:mockito-core') { transitive = false }
 
     testImplementation 'run.halo.app:api'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -26,6 +34,7 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    jvmArgumentProviders.add({ ["-javaagent:${configurations.mockitoAgent.singleFile.absolutePath}"] } as CommandLineArgumentProvider)
 }
 
 java {
@@ -58,7 +67,8 @@ tasks.named('generatePluginComponentsIdx') {
 }
 
 halo {
-    version = '2.26.1'
+    version = '2.28.0'
+    imageName = 'halohub/halo'
     superAdminUsername = 'admin'
     superAdminPassword = 'admin'
     externalUrl = 'http://localhost:8090/'

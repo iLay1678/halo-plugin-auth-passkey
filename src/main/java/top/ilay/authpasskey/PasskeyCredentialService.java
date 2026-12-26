@@ -5,6 +5,7 @@ import java.util.Base64;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -33,7 +34,7 @@ public class PasskeyCredentialService {
         var listOptions = ListOptions.builder()
             .fieldQuery(Queries.equal("spec.username", username))
             .build();
-        return extensionClient.listAll(PasskeyCredential.class, listOptions, null);
+        return extensionClient.listAll(PasskeyCredential.class, listOptions, Sort.unsorted());
     }
 
     /**
@@ -43,7 +44,7 @@ public class PasskeyCredentialService {
         var listOptions = ListOptions.builder()
             .fieldQuery(Queries.equal("spec.credentialId", credentialId))
             .build();
-        return extensionClient.listAll(PasskeyCredential.class, listOptions, null)
+        return extensionClient.listAll(PasskeyCredential.class, listOptions, Sort.unsorted())
             .next();
     }
 
