@@ -7,11 +7,13 @@
     <body>
         <div th:fragment="form">
             <style>
-                button[type="submit"] {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 6px;
+                @layer halo-plugins.auth-passkey {
+                    form:has(#passkey-error) button[type="submit"] {
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        gap: 0.5rem;
+                    }
                 }
             </style>
 

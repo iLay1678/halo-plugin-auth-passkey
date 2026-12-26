@@ -218,7 +218,9 @@
                 return;
             }
             button.innerHTML = PASSKEY_BUTTON_HTML;
-            button.addEventListener("click", authenticate);
+            button.addEventListener("click", function (event) {
+                authenticate(button, event);
+            });
         }
 
         function preloadAuthenticationOptions() {

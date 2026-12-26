@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/ilay1678/halo-plugin-auth-passkey/releases"><img src="https://img.shields.io/github/v/release/ilay1678/halo-plugin-auth-passkey?style=flat-square" alt="Release"></a>
-  <a href="https://www.halo.run"><img src="https://img.shields.io/badge/Halo-2.26.0+-blue?style=flat-square" alt="Halo"></a>
+  <a href="https://www.halo.run"><img src="https://img.shields.io/badge/Halo-2.28.0+-blue?style=flat-square" alt="Halo"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/ilay1678/halo-plugin-auth-passkey?style=flat-square" alt="License"></a>
 </p>
 
@@ -62,7 +62,7 @@ Passkey 是下一代无密码认证技术，基于 FIDO2/WebAuthn 标准。本�
 
 | 要求   | 版本                                          |
 | ------ | --------------------------------------------- |
-| Halo   | 2.26.0+                                       |
+| Halo   | 2.28.0+                                       |
 | Java   | 21+                                           |
 | 浏览器 | Chrome 67+、Firefox 60+、Safari 13+、Edge 79+ |
 
@@ -82,6 +82,8 @@ Passkey 是下一代无密码认证技术，基于 FIDO2/WebAuthn 标准。本�
 2. 进入 Halo 后台 → 插件管理 → 安装插件
 3. 上传下载的 JAR 文件
 4. 启用插件
+
+安装完成后，在 Halo 控制台的身份认证设置中启用“通行密钥”认证提供者，保留现有密码登录方式。插件启动不等于认证提供者已启用。
 
 ## 🚀 使用指南
 
@@ -287,7 +289,7 @@ pnpm dev
 
 构建完成后，插件 JAR 文件位于 `build/libs/` 目录。
 
-插件使用 Halo 2.26 的 ESM UI 构建，完整 UI 产物（包含 `ui-plugin.json`）随 JAR 打包。
+插件使用 Halo 2.28 的 ESM UI 构建和 CSS 分层设计变量，完整 UI 产物（包含 `ui-plugin.json`）随 JAR 打包。详见 [2.28.0 兼容性验收](docs/verification-2.28.md)。
 切换密码与通行密钥登录时，会保留 OIDC 回跳参数和“保持登录会话”的当前勾选状态。
 
 登录页的上下文脚本由 `PasskeyLoginContextWebFilter` 加载。Halo 会排除登录页的主题 Head 注入，因此这里仅处理 `GET /login` 的 HTML 响应，并兼容 Thymeleaf 的分块输出。

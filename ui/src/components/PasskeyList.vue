@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { usePasskey } from '@/composables/usePasskey'
 import type { PasskeyCredential } from '@/types'
 import {
@@ -36,6 +36,14 @@ const showEditModal = ref(false)
 const registerDisplayName = ref('')
 const editingCredential = ref<PasskeyCredential | null>(null)
 const editDisplayName = ref('')
+
+// The host requests state changes via update:visible; reset fields on every close path.
+watch(showRegisterModal, (visible) => {
+  if (!visible) registerDisplayName.value = ''
+})
+watch(showEditModal, (visible) => {
+  if (!visible) editingCredential.value = null
+})
 
 const webAuthnSupported = computed(() => isSupported())
 
@@ -143,7 +151,12 @@ const getTransportLabel = (transport: string) => {
             Passkey 是一种更安全、更便捷的登录方式，可以使用指纹、面容或设备 PIN 码进行身份验证。
           </p>
         </div>
-        <VButton v-if="credentials.length > 0" type="secondary" @click="showRegisterModal = true">
+        <VButton
+          v-if="credentials.length > 0"
+          color="neutral"
+          variant="solid"
+          @click="showRegisterModal = true"
+        >
           <template #icon>
             <IconAddCircle />
           </template>
@@ -159,7 +172,7 @@ const getTransportLabel = (transport: string) => {
         <VCard title="加载失败">
           <template #description>{{ error }}</template>
           <template #actions>
-            <VButton type="secondary" @click="fetchCredentials">重试</VButton>
+            <VButton color="neutral" variant="solid" @click="fetchCredentials">重试</VButton>
           </template>
         </VCard>
       </div>
@@ -171,7 +184,7 @@ const getTransportLabel = (transport: string) => {
         message="添加一个 Passkey 来开启更安全的登录体验"
       >
         <template #actions>
-          <VButton type="primary" @click="showRegisterModal = true">
+          <VButton color="primary" variant="solid" @click="showRegisterModal = true">
             <template #icon>
               <IconAddCircle />
             </template>
@@ -209,12 +222,22 @@ const getTransportLabel = (transport: string) => {
             </div>
           </div>
           <div class="passkey-list__item-actions">
-            <button class="action-btn" @click="handleEdit(credential)">
-              <RiEdit2Line />
-            </button>
-            <button class="action-btn action-btn--danger" @click="handleDelete(credential)">
-              <RiDeleteBinLine />
-            </button>
+            <VButton
+              color="neutral"
+              variant="outline"
+              label="编辑通行密钥"
+              @click="handleEdit(credential)"
+            >
+              <template #icon><RiEdit2Line /></template>
+            </VButton>
+            <VButton
+              color="danger"
+              variant="soft"
+              label="删除通行密钥"
+              @click="handleDelete(credential)"
+            >
+              <template #icon><RiDeleteBinLine /></template>
+            </VButton>
           </div>
         </div>
       </div>
@@ -224,8 +247,7 @@ const getTransportLabel = (transport: string) => {
     <VModal
       v-model:visible="showRegisterModal"
       title="添加 Passkey"
-      :width="480"
-      @close="registerDisplayName = ''"
+      width="min(30rem, calc(100vw - 2rem))"
     >
       <div class="passkey-register-modal">
         <p class="passkey-register-modal__description">
@@ -233,19 +255,23 @@ const getTransportLabel = (transport: string) => {
         </p>
         <div class="passkey-register-modal__field">
           <label for="displayName">名称（可选）</label>
-          <input
-            id="displayName"
-            v-model="registerDisplayName"
-            type="text"
-            placeholder="例如：MacBook 指纹、iPhone 面容"
-            class="passkey-register-modal__input"
-          />
+          <div class="passkey-register-modal__input-shell">
+            <input
+              id="displayName"
+              v-model="registerDisplayName"
+              type="text"
+              placeholder="例如：MacBook 指纹、iPhone 面容"
+              class="passkey-register-modal__input"
+            />
+          </div>
         </div>
       </div>
       <template #footer>
-        <VSpace>
+        <VSpace wrap>
           <VButton @click="showRegisterModal = false">取消</VButton>
-          <VButton type="secondary" :loading="loading" @click="handleRegister"> 开始注册 </VButton>
+          <VButton color="neutral" variant="solid" :loading="loading" @click="handleRegister">
+            开始注册
+          </VButton>
         </VSpace>
       </template>
     </VModal>
@@ -254,25 +280,28 @@ const getTransportLabel = (transport: string) => {
     <VModal
       v-model:visible="showEditModal"
       title="编辑 Passkey"
-      :width="480"
-      @close="editingCredential = null"
+      width="min(30rem, calc(100vw - 2rem))"
     >
       <div class="passkey-register-modal">
         <div class="passkey-register-modal__field">
           <label for="editDisplayName">名称</label>
-          <input
-            id="editDisplayName"
-            v-model="editDisplayName"
-            type="text"
-            placeholder="输入 Passkey 名称"
-            class="passkey-register-modal__input"
-          />
+          <div class="passkey-register-modal__input-shell">
+            <input
+              id="editDisplayName"
+              v-model="editDisplayName"
+              type="text"
+              placeholder="输入 Passkey 名称"
+              class="passkey-register-modal__input"
+            />
+          </div>
         </div>
       </div>
       <template #footer>
-        <VSpace>
+        <VSpace wrap>
           <VButton @click="showEditModal = false">取消</VButton>
-          <VButton type="secondary" :loading="loading" @click="handleSaveEdit"> 保存 </VButton>
+          <VButton color="neutral" variant="solid" :loading="loading" @click="handleSaveEdit">
+            保存
+          </VButton>
         </VSpace>
       </template>
     </VModal>
@@ -280,202 +309,187 @@ const getTransportLabel = (transport: string) => {
 </template>
 
 <style lang="scss" scoped>
-.passkey-list {
-  padding: 1.25rem;
+@layer halo-plugins.auth-passkey {
+  .passkey-list {
+    padding: var(--ui-page-padding-block) var(--ui-page-padding-inline);
+    color: var(--ui-color-foreground);
 
-  &__header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 1.5rem;
-    gap: 1rem;
+    &__header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1.5rem;
+      gap: 1rem;
 
-    @media (max-width: 640px) {
-      flex-direction: column;
+      @media (max-width: 640px) {
+        flex-direction: column;
+      }
     }
-  }
 
-  &__header-info {
-    flex: 1;
-  }
-
-  &__title {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 1.125rem;
-    font-weight: 600;
-    margin: 0 0 0.5rem 0;
-  }
-
-  &__title-icon {
-    width: 1.25rem;
-    height: 1.25rem;
-    color: #4f46e5;
-  }
-
-  &__description {
-    color: #6b7280;
-    font-size: 0.875rem;
-    margin: 0;
-  }
-
-  &__loading {
-    padding: 3rem 0;
-  }
-
-  &__warning,
-  &__error {
-    margin-top: 1rem;
-  }
-
-  &__items {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    margin-top: 1.5rem;
-  }
-
-  &__item {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 1rem;
-    background: white;
-    border: 1px solid #e5e7eb;
-    border-radius: 0.5rem;
-    transition: all 0.2s;
-
-    &:hover {
-      border-color: #d1d5db;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    &__header-info {
+      flex: 1;
+      min-width: 0;
     }
-  }
 
-  &__item-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    background: #eef2ff;
-    border-radius: 0.5rem;
-    color: #4f46e5;
-    flex-shrink: 0;
+    &__title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.125rem;
+      font-weight: 600;
+      margin: 0 0 0.5rem 0;
+    }
 
-    svg {
+    &__title-icon {
       width: 1.25rem;
       height: 1.25rem;
+      color: var(--ui-color-primary-strong);
     }
-  }
 
-  &__item-content {
-    flex: 1;
-    min-width: 0;
-  }
-
-  &__item-name {
-    font-weight: 500;
-    color: #111827;
-    margin-bottom: 0.25rem;
-  }
-
-  &__item-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    font-size: 0.75rem;
-    color: #6b7280;
-  }
-
-  &__item-meta-item {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-
-    svg {
-      width: 0.875rem;
-      height: 0.875rem;
-    }
-  }
-
-  &__item-actions {
-    display: flex;
-    gap: 0.5rem;
-    flex-shrink: 0;
-  }
-}
-
-.action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
-  background: white;
-  color: #6b7280;
-  cursor: pointer;
-  transition: all 0.2s;
-
-  &:hover {
-    border-color: #d1d5db;
-    color: #374151;
-    background: #f9fafb;
-  }
-
-  svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  &--danger {
-    color: #dc2626;
-    border-color: #fecaca;
-    background: #fef2f2;
-
-    &:hover {
-      background: #fee2e2;
-      border-color: #fca5a5;
-    }
-  }
-}
-
-.passkey-register-modal {
-  &__description {
-    color: #6b7280;
-    font-size: 0.875rem;
-    margin: 0 0 1rem 0;
-  }
-
-  &__field {
-    label {
-      display: block;
+    &__description {
+      color: var(--ui-color-foreground-muted);
       font-size: 0.875rem;
+      margin: 0;
+    }
+
+    &__loading {
+      padding: 3rem 0;
+    }
+
+    &__warning,
+    &__error {
+      margin-top: 1rem;
+    }
+
+    &__items {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-top: 1.5rem;
+    }
+
+    &__item {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding: 1rem;
+      background-color: var(--ui-color-surface);
+      border: 1px solid var(--ui-color-border);
+      border-radius: var(--ui-radius);
+    }
+
+    &__item-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      background-color: var(--ui-color-primary-soft);
+      border-radius: var(--ui-radius);
+      color: var(--ui-color-primary-strong);
+      flex-shrink: 0;
+
+      svg {
+        width: 1.25rem;
+        height: 1.25rem;
+      }
+    }
+
+    &__item-content {
+      flex: 1 1 8rem;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    &__item-name {
       font-weight: 500;
-      color: #374151;
-      margin-bottom: 0.5rem;
+      color: var(--ui-color-foreground);
+      margin-bottom: 0.25rem;
+    }
+
+    &__item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.75rem;
+      color: var(--ui-color-foreground-muted);
+    }
+
+    &__item-meta-item {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      min-width: 0;
+
+      svg {
+        width: 0.875rem;
+        height: 0.875rem;
+        flex-shrink: 0;
+      }
+    }
+
+    &__item-actions {
+      display: flex;
+      gap: var(--ui-control-gap-md);
+      flex-shrink: 0;
+      margin-inline-start: auto;
     }
   }
 
-  &__input {
-    width: 100%;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #d1d5db;
-    border-radius: 0.375rem;
-    font-size: 0.875rem;
-    transition: all 0.2s;
-
-    &:focus {
-      outline: none;
-      border-color: #4f46e5;
-      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+  .passkey-register-modal {
+    &__description {
+      color: var(--ui-color-foreground-muted);
+      font-size: 0.875rem;
+      margin: 0 0 1rem 0;
     }
 
-    &::placeholder {
-      color: #9ca3af;
+    &__field {
+      label {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--ui-color-foreground);
+        margin-bottom: 0.5rem;
+      }
+    }
+
+    &__input-shell {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      min-height: var(--ui-control-height-md);
+      border: 1px solid var(--ui-color-input);
+      border-radius: var(--ui-radius);
+      background-color: var(--ui-color-surface);
+      color: var(--ui-color-foreground);
+
+      &:focus-within {
+        border-color: var(--ui-color-ring);
+        outline: 2px solid var(--ui-color-ring);
+        outline-offset: 1px;
+      }
+    }
+
+    &__input {
+      width: 100%;
+      min-width: 0;
+      min-height: var(--ui-control-height-md);
+      padding-inline: var(--ui-control-padding-x-md);
+      font-size: var(--ui-control-font-size-md);
+      line-height: var(--ui-control-line-height-md);
+      color: inherit;
+      background: transparent;
+      border: 0;
+      border-radius: inherit;
+
+      &:focus {
+        outline: none;
+      }
+
+      &::placeholder {
+        color: var(--ui-color-foreground-muted);
+      }
     }
   }
 }

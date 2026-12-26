@@ -102,62 +102,76 @@ describe('登录方式切换', () => {
 })
 
 describe('通行密钥认证', () => {
-  it.each([true, false])('验证请求显式携带 remember-me=%s 并返回原始授权地址', async (checked) => {
-    const redirect = '/oidc/authorize?client_id=demo&state=a%2Bb&scope=openid+profile'
-    const dom = loginPage(
-      '?' + new URLSearchParams({ redirect_uri: redirect }).toString(),
-      checked,
-      false,
-    )
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ challenge: 'AQID', rpId: 'halo.example', sessionId: 'session' }),
+  it.each([
+    [true, 'link'],
+    [false, 'link'],
+    [true, 'button'],
+    [false, 'button'],
+  ] as const)(
+    '验证请求显式携带 remember-me=%s 并返回原始授权地址（%s）',
+    async (checked, trigger) => {
+      const redirect = '/oidc/authorize?client_id=demo&state=a%2Bb&scope=openid+profile'
+      const dom = loginPage(
+        '?' +
+          new URLSearchParams({
+            redirect_uri: redirect,
+            method: trigger === 'button' ? 'passkey' : 'local',
+          }).toString(),
+        checked,
+        false,
+      )
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ challenge: 'AQID', rpId: 'halo.example', sessionId: 'session' }),
+        })
+        .mockResolvedValueOnce({ ok: true })
+      const getCredential = vi.fn().mockResolvedValue({
+        rawId: new Uint8Array([1, 2, 3]).buffer,
+        response: {
+          authenticatorData: new Uint8Array([1]).buffer,
+          clientDataJSON: new Uint8Array([2]).buffer,
+          signature: new Uint8Array([3]).buffer,
+          userHandle: null,
+        },
       })
-      .mockResolvedValueOnce({ ok: true })
-    const getCredential = vi.fn().mockResolvedValue({
-      rawId: new Uint8Array([1, 2, 3]).buffer,
-      response: {
-        authenticatorData: new Uint8Array([1]).buffer,
-        clientDataJSON: new Uint8Array([2]).buffer,
-        signature: new Uint8Array([3]).buffer,
-        userHandle: null,
-      },
-    })
-    const location = {
-      origin: 'https://halo.example',
-      search: dom.window.location.search,
-      href: 'https://halo.example/login' + dom.window.location.search,
-    }
-    runInNewContext(contextScript, {
-      window: {
-        location,
-        PublicKeyCredential: function () {},
-        addEventListener: vi.fn(),
+      const location = {
+        origin: 'https://halo.example',
+        search: dom.window.location.search,
+        href: 'https://halo.example/login' + dom.window.location.search,
+      }
+      runInNewContext(contextScript, {
+        window: {
+          location,
+          PublicKeyCredential: function () {},
+          addEventListener: vi.fn(),
+          URL,
+        },
+        document: dom.window.document,
+        navigator: { credentials: { get: getCredential } },
+        fetch,
         URL,
-      },
-      document: dom.window.document,
-      navigator: { credentials: { get: getCredential } },
-      fetch,
-      URL,
-      URLSearchParams,
-      Uint8Array,
-      atob,
-      btoa,
-    })
-    dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'))
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
-    const link = dom.window.document.querySelector('#passkey') as HTMLAnchorElement
-    link.click()
+        URLSearchParams,
+        Uint8Array,
+        atob,
+        btoa,
+      })
+      dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'))
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+      const element = dom.window.document.querySelector<HTMLElement>(
+        trigger === 'button' ? 'button[type=submit]' : '#passkey',
+      )!
+      element.click()
 
-    await vi.waitFor(() => expect(location.href).toBe(redirect))
-    expect(location.href).not.toContain('method=passkey')
-    expect(fetch).toHaveBeenCalledTimes(2)
-    expect(fetch.mock.calls[1][0]).toBe(
-      '/apis/api.passkey.halo.run/v1alpha1/authentication/verify?remember-me=' + checked,
-    )
-    expect(getCredential).toHaveBeenCalledOnce()
-    dom.window.close()
-  })
+      await vi.waitFor(() => expect(location.href).toBe(redirect))
+      expect(location.href).not.toContain('method=passkey')
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(fetch.mock.calls[1][0]).toBe(
+        '/apis/api.passkey.halo.run/v1alpha1/authentication/verify?remember-me=' + checked,
+      )
+      expect(getCredential).toHaveBeenCalledOnce()
+      dom.window.close()
+    },
+  )
 })
